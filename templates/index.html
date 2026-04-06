@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>QuizGenie — AI-Powered Quizzes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --card: #1a1a26;
+    --border: #2a2a3d;
+    --accent: #7c5cfc;
+    --accent2: #fc5c7d;
+    --gold: #f5c842;
+    --text: #e8e8f0;
+    --muted: #7a7a9a;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── NOISE OVERLAY ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── ORBS ── */
+  .orb {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(80px);
+    opacity: 0.15;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .orb1 { width: 600px; height: 600px; background: var(--accent); top: -200px; right: -100px; animation: drift 8s ease-in-out infinite alternate; }
+  .orb2 { width: 400px; height: 400px; background: var(--accent2); bottom: 100px; left: -100px; animation: drift 10s ease-in-out infinite alternate-reverse; }
+
+  @keyframes drift { from { transform: translate(0,0); } to { transform: translate(30px, 40px); } }
+
+  /* ── NAV ── */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0;
+    z-index: 100;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 1.25rem 3rem;
+    background: rgba(10,10,15,0.8);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 1.5rem;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    letter-spacing: -0.02em;
+  }
+
+  .logo span { color: var(--gold); -webkit-text-fill-color: var(--gold); }
+
+  .nav-links { display: flex; gap: 1rem; align-items: center; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 0.6rem 1.4rem;
+    border-radius: 8px;
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 500;
+    font-size: 0.9rem;
+    cursor: pointer;
+    border: none;
+    text-decoration: none;
+    transition: all 0.2s;
+  }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), #9b79ff);
+    color: #fff;
+    box-shadow: 0 4px 20px rgba(124,92,252,0.35);
+  }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 8px 30px rgba(124,92,252,0.5); }
+
+  .btn-secondary {
+    background: var(--card);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover { border-color: var(--accent2); color: var(--accent2); }
+
+  /* ── HERO ── */
+  .hero {
+    position: relative;
+    z-index: 1;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 6rem 2rem 4rem;
+  }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 0.5rem;
+    padding: 0.4rem 1rem;
+    border-radius: 100px;
+    border: 1px solid rgba(124,92,252,0.4);
+    background: rgba(124,92,252,0.1);
+    font-size: 0.8rem;
+    color: #b8a4ff;
+    margin-bottom: 2rem;
+    animation: fadeUp 0.6s ease both;
+  }
+
+  .badge .dot { width: 6px; height: 6px; background: var(--accent); border-radius: 50%; animation: pulse 2s infinite; }
+
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+  h1 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: clamp(2.8rem, 7vw, 5.5rem);
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+    margin-bottom: 1.5rem;
+    animation: fadeUp 0.6s 0.1s ease both;
+  }
+
+  h1 .line2 {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .hero-sub {
+    max-width: 560px;
+    font-size: 1.1rem;
+    color: var(--muted);
+    line-height: 1.7;
+    margin-bottom: 2.5rem;
+    animation: fadeUp 0.6s 0.2s ease both;
+  }
+
+  .hero-cta {
+    display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center;
+    animation: fadeUp 0.6s 0.3s ease both;
+  }
+
+  .btn-lg { padding: 0.9rem 2rem; font-size: 1rem; border-radius: 10px; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ── STATS ── */
+  .stats {
+    position: relative; z-index: 1;
+    display: flex; gap: 0; justify-content: center; flex-wrap: wrap;
+    padding: 3rem 2rem;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .stat {
+    flex: 1; min-width: 160px;
+    padding: 1.5rem 2rem;
+    text-align: center;
+    border-right: 1px solid var(--border);
+  }
+  .stat:last-child { border-right: none; }
+
+  .stat-num {
+    font-family: 'Syne', sans-serif;
+    font-size: 2.4rem;
+    font-weight: 800;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .stat-label { font-size: 0.85rem; color: var(--muted); margin-top: 0.25rem; }
+
+  /* ── HOW IT WORKS ── */
+  .section {
+    position: relative; z-index: 1;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 5rem 2rem;
+  }
+
+  .section-tag {
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 0.75rem;
+  }
+
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(1.8rem, 4vw, 3rem);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin-bottom: 3rem;
+  }
+
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1.5rem;
+  }
+
+  .step-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 2rem;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.3s, transform 0.3s;
+  }
+  .step-card:hover { border-color: var(--accent); transform: translateY(-4px); }
+
+  .step-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .step-card:hover::before { opacity: 1; }
+
+  .step-num {
+    font-family: 'Syne', sans-serif;
+    font-size: 3rem;
+    font-weight: 800;
+    color: var(--border);
+    line-height: 1;
+    margin-bottom: 1rem;
+  }
+
+  .step-icon {
+    font-size: 2.2rem;
+    margin-bottom: 1rem;
+  }
+
+  .step-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.1rem;
+    font-weight: 700;
+    margin-bottom: 0.5rem;
+  }
+
+  .step-desc { font-size: 0.9rem; color: var(--muted); line-height: 1.6; }
+
+  /* ── FEATURES ── */
+  .features-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 1.5rem;
+  }
+
+  .feature-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.75rem;
+    transition: border-color 0.3s, transform 0.3s;
+  }
+  .feature-card:hover { border-color: rgba(124,92,252,0.5); transform: translateY(-2px); }
+
+  .feat-icon {
+    width: 44px; height: 44px;
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.3rem;
+    margin-bottom: 1rem;
+  }
+  .feat-icon.purple { background: rgba(124,92,252,0.15); }
+  .feat-icon.pink   { background: rgba(252,92,125,0.15); }
+  .feat-icon.gold   { background: rgba(245,200,66,0.15); }
+  .feat-icon.teal   { background: rgba(92,252,200,0.15); }
+
+  .feature-title { font-family: 'Syne', sans-serif; font-weight: 700; margin-bottom: 0.5rem; }
+  .feature-desc  { font-size: 0.9rem; color: var(--muted); line-height: 1.6; }
+
+  /* ── CTA SECTION ── */
+  .cta-section {
+    position: relative; z-index: 1;
+    text-align: center;
+    padding: 6rem 2rem;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+  }
+
+  .cta-section h2 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin-bottom: 1rem;
+  }
+
+  .cta-section p { color: var(--muted); margin-bottom: 2rem; font-size: 1.05rem; }
+
+  /* ── FOOTER ── */
+  footer {
+    position: relative; z-index: 1;
+    padding: 2rem 3rem;
+    border-top: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 1rem;
+  }
+
+  footer p { font-size: 0.85rem; color: var(--muted); }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 768px) {
+    nav { padding: 1rem 1.5rem; }
+    .stat { border-right: none; border-bottom: 1px solid var(--border); }
+    .stat:last-child { border-bottom: none; }
+    footer { flex-direction: column; text-align: center; }
+  }
+</style>
+</head>
+<body>
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+
+<!-- NAV -->
+<nav>
+  <div class="logo">Quiz<span>Genie</span> ✦</div>
+  <div class="nav-links">
+    <a href="/student" class="btn btn-ghost">Join a Quiz</a>
+    <a href="/teacher" class="btn btn-primary">Teacher Login</a>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="badge"><span class="dot"></span> Powered by Groq AI</div>
+  <h1>
+    Create Quizzes<br>
+    <span class="line2">in Seconds, Not Hours</span>
+  </h1>
+  <p class="hero-sub">
+    QuizGenie uses generative AI to turn any topic into a live, synchronized classroom quiz. No manual question writing. No setup headaches.
+  </p>
+  <div class="hero-cta">
+    <a href="/teacher" class="btn btn-primary btn-lg">🧑‍🏫 &nbsp;Teacher Dashboard</a>
+    <a href="/student" class="btn btn-secondary btn-lg">🎓 &nbsp;Join as Student</a>
+  </div>
+</section>
+
+<!-- STATS -->
+<div class="stats">
+  <div class="stat"><div class="stat-num">90%</div><div class="stat-label">Less prep time</div></div>
+  <div class="stat"><div class="stat-num">~5s</div><div class="stat-label">AI generation speed</div></div>
+  <div class="stat"><div class="stat-num">&lt;2s</div><div class="stat-label">Sync across all devices</div></div>
+  <div class="stat"><div class="stat-num">∞</div><div class="stat-label">Topics supported</div></div>
+</div>
+
+<!-- HOW IT WORKS -->
+<section class="section">
+  <p class="section-tag">How it works</p>
+  <h2 class="section-title">From idea to live quiz<br>in three steps</h2>
+  <div class="steps">
+    <div class="step-card">
+      <div class="step-icon">🧠</div>
+      <div class="step-num">01</div>
+      <div class="step-title">Enter a Topic</div>
+      <div class="step-desc">Type any subject — "Photosynthesis," "World War II," "Python basics." Gemini AI generates polished MCQs instantly.</div>
+    </div>
+    <div class="step-card">
+      <div class="step-icon">🚀</div>
+      <div class="step-num">02</div>
+      <div class="step-title">Start a Live Session</div>
+      <div class="step-desc">Click Launch. A unique 6-character join code is generated. Share it with your class and students join on any device.</div>
+    </div>
+    <div class="step-card">
+      <div class="step-icon">🎯</div>
+      <div class="step-num">03</div>
+      <div class="step-title">Control the Pace</div>
+      <div class="step-desc">Navigate questions at your own speed. All student screens sync in real time — perfect for classroom discussion.</div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section class="section" style="padding-top:0">
+  <p class="section-tag">Features</p>
+  <h2 class="section-title">Everything a teacher needs</h2>
+  <div class="features-grid">
+    <div class="feature-card">
+      <div class="feat-icon purple">✨</div>
+      <div class="feature-title">AI Question Generation</div>
+      <div class="feature-desc">Groq AI produces 4-option MCQs with distractors that are logically consistent and educationally sound.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feat-icon pink">⚡</div>
+      <div class="feature-title">Real-Time Sync</div>
+      <div class="feature-desc">WebSocket-powered live sessions ensure every student's screen updates within 2 seconds of the teacher advancing.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feat-icon gold">🔐</div>
+      <div class="feature-title">Secure & Private</div>
+      <div class="feature-desc">Teacher authentication ensures only you can manage your quizzes. Correct answers are never sent to student devices.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feat-icon teal">📱</div>
+      <div class="feature-title">Works on Any Device</div>
+      <div class="feature-desc">Mobile-first responsive design. Students join from phones, tablets, or laptops — no app install required.</div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="cta-section">
+  <h2>Ready to transform<br>your classroom?</h2>
+  <p>Sign up free. No credit card required.</p>
+  <a href="/teacher" class="btn btn-primary btn-lg">Get Started Free →</a>
+</section>
+
+<footer>
+  <div class="logo" style="font-size:1.1rem">Quiz<span>Genie</span> ✦</div>
+  <p>Built with Flask · Groq AI · WebSockets</p>
+  <p>© 2026 QuizGenie</p>
+</footer>
+</body>
+</html>

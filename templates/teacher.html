@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Teacher Dashboard — QuizGenie</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0a0f;--surface:#12121a;--card:#1a1a26;--card2:#1e1e2e;
+  --border:#2a2a3d;--accent:#7c5cfc;--accent2:#fc5c7d;--gold:#f5c842;
+  --green:#4ade80;--red:#f87171;--text:#e8e8f0;--muted:#7a7a9a;
+  --easy:#4ade80;--medium:#f5c842;--hard:#fc5c7d;
+}
+body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh}
+.app{display:flex;flex-direction:column;min-height:100vh}
+header{background:var(--surface);border-bottom:1px solid var(--border);padding:0 2rem;height:60px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50}
+.logo{font-family:'Syne',sans-serif;font-weight:800;font-size:1.3rem;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;text-decoration:none}
+.logo span{color:var(--gold);-webkit-text-fill-color:var(--gold)}
+.header-right{display:flex;align-items:center;gap:1rem}
+.user-pill{background:var(--card);border:1px solid var(--border);border-radius:100px;padding:.3rem 1rem;font-size:.85rem;display:flex;align-items:center;gap:.5rem}
+.user-dot{width:8px;height:8px;background:var(--green);border-radius:50%}
+main{flex:1;display:grid;grid-template-columns:300px 1fr;height:calc(100vh - 60px);overflow:hidden}
+aside{background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.sidebar-header{padding:1.25rem 1.5rem;border-bottom:1px solid var(--border);font-family:'Syne',sans-serif;font-weight:700;font-size:.8rem;color:var(--muted);text-transform:uppercase;letter-spacing:.1em}
+.quiz-list{flex:1;overflow-y:auto;padding:.75rem}
+.quiz-list::-webkit-scrollbar{width:4px}
+.quiz-list::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.quiz-item{padding:.85rem 1rem;border-radius:10px;cursor:pointer;border:1px solid transparent;margin-bottom:.4rem;transition:all .15s;display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+.quiz-item:hover{background:var(--card);border-color:var(--border)}
+.quiz-item.active{background:rgba(124,92,252,.12);border-color:rgba(124,92,252,.4)}
+.quiz-item.live{border-color:rgba(74,222,128,.4);background:rgba(74,222,128,.06)}
+.qi-name{font-weight:500;font-size:.88rem;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qi-meta{font-size:.72rem;color:var(--muted);margin-top:.15rem}
+.live-badge{font-size:.62rem;font-weight:700;letter-spacing:.05em;background:rgba(74,222,128,.15);color:var(--green);border:1px solid rgba(74,222,128,.3);padding:.15rem .5rem;border-radius:100px;flex-shrink:0}
+.diff-badge{font-size:.65rem;font-weight:700;padding:.1rem .45rem;border-radius:100px;flex-shrink:0}
+.diff-easy{background:rgba(74,222,128,.15);color:var(--easy);border:1px solid rgba(74,222,128,.3)}
+.diff-medium{background:rgba(245,200,66,.15);color:var(--medium);border:1px solid rgba(245,200,66,.3)}
+.diff-hard{background:rgba(252,92,125,.15);color:var(--hard);border:1px solid rgba(252,92,125,.3)}
+.empty-list{text-align:center;padding:3rem 1rem;color:var(--muted);font-size:.9rem}
+.empty-list .icon{font-size:2.5rem;margin-bottom:.75rem}
+.content{overflow-y:auto;padding:2rem;display:flex;flex-direction:column;gap:1.5rem}
+.content::-webkit-scrollbar{width:4px}
+.content::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.panel{background:var(--card);border:1px solid var(--border);border-radius:16px;overflow:hidden}
+.panel-head{padding:1.1rem 1.5rem;border-bottom:1px solid var(--border);font-family:'Syne',sans-serif;font-weight:700;font-size:.95rem;display:flex;align-items:center;justify-content:space-between}
+.panel-body{padding:1.5rem}
+.gen-row{display:flex;gap:.75rem;flex-wrap:wrap;align-items:flex-end}
+.input-group{display:flex;flex-direction:column;gap:.4rem}
+.label{font-size:.78rem;color:var(--muted);font-weight:500}
+input[type=text],input[type=number],input[type=password]{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:.62rem 1rem;color:var(--text);font-family:'DM Sans',sans-serif;font-size:.93rem;width:100%;transition:border-color .2s}
+input:focus{outline:none;border-color:var(--accent)}
+input::placeholder{color:var(--muted)}
+.diff-select{display:flex;gap:.5rem}
+.diff-btn{padding:.55rem 1rem;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--muted);cursor:pointer;font-family:'DM Sans',sans-serif;font-size:.85rem;font-weight:500;transition:all .2s}
+.diff-btn:hover{border-color:var(--accent)}
+.diff-btn.active-easy{border-color:var(--easy);background:rgba(74,222,128,.12);color:var(--easy)}
+.diff-btn.active-medium{border-color:var(--medium);background:rgba(245,200,66,.12);color:var(--medium)}
+.diff-btn.active-hard{border-color:var(--hard);background:rgba(252,92,125,.12);color:var(--hard)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;padding:.65rem 1.4rem;border-radius:8px;cursor:pointer;border:none;font-family:'DM Sans',sans-serif;font-weight:500;font-size:.9rem;transition:all .2s;text-decoration:none;white-space:nowrap}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none!important}
+.btn-primary{background:linear-gradient(135deg,var(--accent),#9b79ff);color:#fff;box-shadow:0 4px 16px rgba(124,92,252,.3)}
+.btn-primary:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 8px 24px rgba(124,92,252,.45)}
+.btn-green{background:rgba(74,222,128,.15);color:var(--green);border:1px solid rgba(74,222,128,.3)}
+.btn-green:hover:not(:disabled){background:rgba(74,222,128,.25)}
+.btn-red{background:rgba(248,113,113,.15);color:var(--red);border:1px solid rgba(248,113,113,.3)}
+.btn-red:hover:not(:disabled){background:rgba(248,113,113,.25)}
+.btn-ghost{background:var(--surface);color:var(--text);border:1px solid var(--border)}
+.btn-ghost:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+.btn-sm{padding:.42rem .85rem;font-size:.8rem;border-radius:6px}
+.spinner{width:18px;height:18px;border:2px solid rgba(255,255,255,.2);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.questions-grid{display:flex;flex-direction:column;gap:1rem}
+.q-card{background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:1.25rem;transition:border-color .2s}
+.q-card.current{border-color:var(--accent);box-shadow:0 0 0 1px rgba(124,92,252,.2)}
+.q-num{font-size:.72rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:.5rem}
+.q-text{font-weight:500;margin-bottom:1rem;line-height:1.5}
+.q-options{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+.q-opt{padding:.5rem .75rem;border-radius:8px;border:1px solid var(--border);font-size:.85rem;color:var(--muted);display:flex;align-items:center;gap:.5rem}
+.q-opt.correct{border-color:rgba(74,222,128,.4);background:rgba(74,222,128,.08);color:var(--green)}
+.opt-letter{width:20px;height:20px;border-radius:50%;background:var(--border);color:var(--text);display:flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:700;flex-shrink:0}
+.correct .opt-letter{background:var(--green);color:#000}
+/* LIVE PANEL */
+.live-panel{background:linear-gradient(135deg,rgba(124,92,252,.1),rgba(252,92,125,.05))}
+.join-code-display{font-family:'Syne',sans-serif;font-size:3rem;font-weight:800;letter-spacing:.2em;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;text-align:center}
+.code-label{text-align:center;color:var(--muted);font-size:.85rem;margin-bottom:.5rem}
+.progress-bar-wrap{height:4px;background:var(--border);border-radius:100px;overflow:hidden;margin:1rem 0}
+.progress-bar{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:100px;transition:width .3s}
+.nav-controls{display:flex;gap:.75rem;justify-content:center;flex-wrap:wrap}
+.q-counter{text-align:center;font-size:.85rem;color:var(--muted);margin-bottom:.5rem}
+.students-row{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border)}
+.student-chip{background:var(--card2);border:1px solid var(--border);border-radius:100px;padding:.3rem .85rem;font-size:.8rem;display:flex;align-items:center;gap:.4rem}
+.student-chip .s-score{color:var(--gold);font-weight:700}
+/* AUTH OVERLAY */
+.overlay{position:fixed;inset:0;z-index:200;background:rgba(10,10,15,.95);backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:center}
+.auth-box{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:2.5rem;width:100%;max-width:400px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.auth-title{font-family:'Syne',sans-serif;font-size:1.6rem;font-weight:800;text-align:center;margin-bottom:.5rem}
+.auth-sub{text-align:center;color:var(--muted);font-size:.9rem;margin-bottom:2rem}
+.auth-form{display:flex;flex-direction:column;gap:1.2rem}
+.auth-switch{text-align:center;margin-top:1.5rem;font-size:.85rem;color:var(--muted)}
+.auth-switch a{color:var(--accent);cursor:pointer;text-decoration:none}
+.error-msg{background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.3);color:var(--red);border-radius:8px;padding:.6rem 1rem;font-size:.85rem;display:none}
+#toast{position:fixed;bottom:2rem;right:2rem;z-index:300;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:.75rem 1.25rem;font-size:.9rem;box-shadow:0 8px 32px rgba(0,0,0,.3);transform:translateY(20px);opacity:0;transition:all .3s}
+#toast.show{transform:translateY(0);opacity:1}
+#toast.success{border-color:rgba(74,222,128,.4);color:var(--green)}
+#toast.error{border-color:rgba(248,113,113,.4);color:var(--red)}
+.detail-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;height:60vh;gap:1rem;color:var(--muted)}
+.detail-empty .big-icon{font-size:4rem}
+.lobby-note{text-align:center;padding:.75rem;background:rgba(245,200,66,.08);border:1px solid rgba(245,200,66,.2);border-radius:8px;color:var(--gold);font-size:.85rem;margin-bottom:.75rem}
+@media(max-width:900px){main{grid-template-columns:1fr};aside{height:200px;border-right:none;border-bottom:1px solid var(--border)}}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- AUTH OVERLAY -->
+<div class="overlay" id="authOverlay">
+  <div class="auth-box">
+    <div class="auth-title" id="authTitle">Welcome Back 👋</div>
+    <div class="auth-sub" id="authSub">Sign in to your teacher account</div>
+    <div class="error-msg" id="authError"></div>
+    <div class="auth-form">
+      <div class="input-group"><label class="label">Username</label><input type="text" id="authUser" placeholder="your_username"/></div>
+      <div class="input-group"><label class="label">Password</label><input type="password" id="authPass" placeholder="••••••••"/></div>
+      <button class="btn btn-primary" id="authBtn" onclick="handleAuth()">Sign In</button>
+    </div>
+    <div class="auth-switch" id="authSwitch">Don't have an account? <a onclick="toggleAuthMode()">Sign up free</a></div>
+  </div>
+</div>
+
+<header>
+  <a href="/" class="logo">Quiz<span>Genie</span> ✦</a>
+  <div class="header-right">
+    <div class="user-pill"><span class="user-dot"></span><span id="userLabel">Loading...</span></div>
+    <button class="btn btn-ghost btn-sm" onclick="logout()">Sign Out</button>
+  </div>
+</header>
+
+<main>
+  <aside>
+    <div class="sidebar-header">My Quizzes</div>
+    <div class="quiz-list" id="quizList"><div class="empty-list"><div class="icon">📝</div><div>No quizzes yet!</div></div></div>
+  </aside>
+
+  <div class="content">
+    <!-- GENERATE -->
+    <div class="panel">
+      <div class="panel-head">✨ Generate New Quiz</div>
+      <div class="panel-body">
+        <div class="gen-row">
+          <div class="input-group" style="flex:2;min-width:200px">
+            <label class="label">Topic / Subject</label>
+            <input type="text" id="topicInput" placeholder="e.g. Photosynthesis, World War II…"/>
+          </div>
+          <div class="input-group" style="min-width:110px">
+            <label class="label">Questions</label>
+            <input type="number" id="numInput" value="5" min="1" max="15" style="width:100%"/>
+          </div>
+          <div class="input-group">
+            <label class="label">Difficulty</label>
+            <div class="diff-select">
+              <button class="diff-btn active-easy" data-diff="easy" onclick="setDiff('easy')">🟢 Easy</button>
+              <button class="diff-btn" data-diff="medium" onclick="setDiff('medium')">🟡 Medium</button>
+              <button class="diff-btn" data-diff="hard" onclick="setDiff('hard')">🔴 Hard</button>
+            </div>
+          </div>
+          <div class="input-group" style="justify-content:flex-end">
+            <label class="label">&nbsp;</label>
+            <button class="btn btn-primary" id="generateBtn" onclick="generateQuiz()">
+              <span id="genBtnText">🚀 Generate</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PLACEHOLDER -->
+    <div class="detail-empty" id="detailEmpty">
+      <div class="big-icon">🎯</div>
+      <div>Generate or select a quiz to get started</div>
+    </div>
+
+    <!-- QUIZ DETAIL -->
+    <div id="quizDetail" style="display:none;flex-direction:column;gap:1.5rem">
+
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem">
+        <div>
+          <div id="detailTitle" style="font-family:'Syne',sans-serif;font-size:1.4rem;font-weight:800"></div>
+          <div id="detailMeta" style="color:var(--muted);font-size:.85rem;margin-top:.25rem"></div>
+        </div>
+        <div style="display:flex;gap:.75rem;flex-wrap:wrap">
+          <button class="btn btn-green" id="launchBtn" onclick="launchSession()">🚀 Launch Live</button>
+          <button class="btn btn-red btn-sm" onclick="deleteQuiz()">🗑 Delete</button>
+        </div>
+      </div>
+
+      <!-- LIVE CONTROL -->
+      <div class="panel live-panel" id="livePanel" style="display:none">
+        <div class="panel-head">🔴 Live Session Active</div>
+        <div class="panel-body">
+          <div class="lobby-note" id="lobbyNote">⏳ Lobby — students can join. Click <strong>Start Quiz</strong> to show Question 1.</div>
+          <div class="code-label">Share this code with students:</div>
+          <div class="join-code-display" id="liveCode"></div>
+          <div class="q-counter" id="qCounter" style="display:none"></div>
+          <div class="progress-bar-wrap" id="progressWrap" style="display:none"><div class="progress-bar" id="progressBar"></div></div>
+          <div class="nav-controls">
+            <button class="btn btn-ghost" id="prevBtn" onclick="prevQuestion()" style="display:none">← Prev</button>
+            <button class="btn btn-primary" id="nextBtn" onclick="nextQuestion()">▶ Start Quiz</button>
+            <button class="btn btn-red" onclick="endSession()">⏹ End Session</button>
+          </div>
+          <div class="students-row" id="studentsRow"></div>
+        </div>
+      </div>
+
+      <!-- QUESTIONS -->
+      <div class="panel">
+        <div class="panel-head"><span>Questions</span><span id="qCount" style="font-size:.8rem;color:var(--muted)"></span></div>
+        <div class="panel-body"><div class="questions-grid" id="questionsList"></div></div>
+      </div>
+
+    </div>
+  </div>
+</main>
+</div>
+<div id="toast"></div>
+
+<script>
+const API='';
+let socket=null,currentQuizId=null,currentQuiz=null,isLive=false,authMode='login';
+let currentQIdx=-1;
+
+function showToast(msg,type='success'){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.className=`show ${type}`;
+  setTimeout(()=>t.className='',3000);
+}
+
+function toggleAuthMode(){
+  authMode=authMode==='login'?'register':'login';
+  document.getElementById('authTitle').textContent=authMode==='login'?'Welcome Back 👋':'Create Account 🎓';
+  document.getElementById('authSub').textContent=authMode==='login'?'Sign in to your teacher account':'Start generating quizzes today';
+  document.getElementById('authBtn').textContent=authMode==='login'?'Sign In':'Sign Up';
+  document.getElementById('authSwitch').innerHTML=authMode==='login'?`Don't have an account? <a onclick="toggleAuthMode()">Sign up free</a>`:`Already have an account? <a onclick="toggleAuthMode()">Sign in</a>`;
+  document.getElementById('authError').style.display='none';
+}
+
+async function handleAuth(){
+  const username=document.getElementById('authUser').value.trim();
+  const password=document.getElementById('authPass').value.trim();
+  const errEl=document.getElementById('authError');
+  if(!username||!password){errEl.textContent='Please fill in all fields';errEl.style.display='block';return}
+  const endpoint=authMode==='login'?'/api/login':'/api/register';
+  try{
+    const res=await fetch(API+endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password}),credentials:'include'});
+    const data=await res.json();
+    if(!res.ok){errEl.textContent=data.error;errEl.style.display='block';return}
+    document.getElementById('authOverlay').style.display='none';
+    document.getElementById('userLabel').textContent=username;
+    showToast(`Welcome, ${username}! 🎉`);
+    loadQuizzes();
+  }catch(e){errEl.textContent='Network error. Is the server running?';errEl.style.display='block'}
+}
+
+async function logout(){
+  await fetch(API+'/api/logout',{method:'POST',credentials:'include'});
+  document.getElementById('authOverlay').style.display='flex';
+  document.getElementById('quizList').innerHTML='<div class="empty-list"><div class="icon">📝</div><div>No quizzes yet!</div></div>';
+  showDetail(null);
+}
+
+async function checkAuth(){
+  try{
+    const res=await fetch(API+'/api/me',{credentials:'include'});
+    const data=await res.json();
+    if(data.logged_in){document.getElementById('authOverlay').style.display='none';document.getElementById('userLabel').textContent=data.username;loadQuizzes()}
+  }catch(e){}
+}
+
+document.getElementById('authPass').addEventListener('keydown',e=>{if(e.key==='Enter')handleAuth()});
+
+/* ── DIFFICULTY ── */
+let selectedDiff='easy';
+function setDiff(d){
+  selectedDiff=d;
+  document.querySelectorAll('.diff-btn').forEach(b=>{
+    b.className='diff-btn'+(b.dataset.diff===d?` active-${d}`:'');
+  });
+}
+
+/* ── QUIZ LIST ── */
+async function loadQuizzes(){
+  try{
+    const res=await fetch(API+'/api/quizzes',{credentials:'include'});
+    const quizzes=await res.json();
+    renderQuizList(quizzes);
+  }catch(e){}
+}
+
+function diffBadge(d){return `<span class="diff-badge diff-${d}">${d}</span>`}
+
+function renderQuizList(quizzes){
+  const el=document.getElementById('quizList');
+  if(!quizzes.length){el.innerHTML='<div class="empty-list"><div class="icon">📝</div><div>No quizzes yet!</div></div>';return}
+  el.innerHTML=quizzes.map(q=>`
+    <div class="quiz-item ${q.id===currentQuizId?'active':''} ${q.is_live?'live':''}" onclick="selectQuiz(${q.id})">
+      <div style="flex:1;min-width:0">
+        <div class="qi-name">${esc(q.title)}</div>
+        <div class="qi-meta">${q.num_questions} questions</div>
+      </div>
+      ${diffBadge(q.difficulty||'medium')}
+      ${q.is_live?'<span class="live-badge">LIVE</span>':''}
+    </div>`).join('');
+}
+
+/* ── GENERATE ── */
+async function generateQuiz(){
+  const topic=document.getElementById('topicInput').value.trim();
+  const num=parseInt(document.getElementById('numInput').value)||5;
+  if(!topic){showToast('Please enter a topic!','error');return}
+  const btn=document.getElementById('generateBtn');
+  const txt=document.getElementById('genBtnText');
+  btn.disabled=true;txt.innerHTML='<div class="spinner"></div> Generating…';
+  try{
+    const res=await fetch(API+'/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({topic,num_questions:num,difficulty:selectedDiff}),credentials:'include'});
+    const data=await res.json();
+    if(!res.ok){showToast(data.error||'Generation failed','error');return}
+    showToast(`✨ ${data.questions.length} questions ready!`);
+    document.getElementById('topicInput').value='';
+    await loadQuizzes();
+    selectQuiz(data.quiz_id);
+  }catch(e){showToast('Network error','error')}
+  finally{btn.disabled=false;txt.innerHTML='🚀 Generate'}
+}
+
+/* ── SELECT QUIZ ── */
+async function selectQuiz(id){
+  currentQuizId=id;
+  try{
+    const res=await fetch(API+`/api/quiz/${id}`,{credentials:'include'});
+    currentQuiz=await res.json();
+    showDetail(currentQuiz);
+    await loadQuizzes();
+    initSocket();
+  }catch(e){}
+}
+
+function showDetail(quiz){
+  document.getElementById('detailEmpty').style.display=quiz?'none':'flex';
+  document.getElementById('quizDetail').style.display=quiz?'flex':'none';
+  if(!quiz)return;
+  document.getElementById('detailTitle').textContent=quiz.title;
+  document.getElementById('detailMeta').textContent=`${quiz.questions.length} questions · ${quiz.topic} · ${(quiz.difficulty||'medium').toUpperCase()}`;
+  document.getElementById('qCount').textContent=`${quiz.questions.length} Qs`;
+  renderQuestions(quiz.questions,quiz.current_question);
+  if(quiz.is_live){showLivePanel(quiz)}
+  else{document.getElementById('livePanel').style.display='none';document.getElementById('launchBtn').style.display='inline-flex'}
+}
+
+function renderQuestions(questions,currentIdx){
+  const el=document.getElementById('questionsList');
+  const L=['A','B','C','D'];
+  el.innerHTML=questions.map((q,i)=>`
+    <div class="q-card ${i===currentIdx?'current':''}">
+      <div class="q-num">Q${i+1} ${i===currentIdx&&isLive?'← CURRENT':''}</div>
+      <div class="q-text">${esc(q.question)}</div>
+      <div class="q-options">${q.options.map((o,j)=>`
+        <div class="q-opt ${j===q.correct?'correct':''}">
+          <div class="opt-letter">${L[j]}</div><span>${esc(o)}</span>
+        </div>`).join('')}
+      </div>
+    </div>`).join('');
+}
+
+/* ── LIVE SESSION ── */
+async function launchSession(){
+  if(!currentQuizId)return;
+  const res=await fetch(API+`/api/session/start/${currentQuizId}`,{method:'POST',credentials:'include'});
+  const data=await res.json();
+  isLive=true;currentQIdx=-1;
+  currentQuiz.is_live=true;currentQuiz.join_code=data.join_code;currentQuiz.current_question=-1;
+  showLivePanel(currentQuiz);
+  await loadQuizzes();
+  showToast('🔴 Session live! Students can join now.');
+}
+
+function showLivePanel(quiz){
+  document.getElementById('livePanel').style.display='block';
+  document.getElementById('launchBtn').style.display='none';
+  document.getElementById('liveCode').textContent=quiz.join_code;
+  isLive=true;currentQIdx=quiz.current_question;
+  updateLiveControls(quiz.current_question,quiz.questions.length);
+  renderQuestions(quiz.questions,quiz.current_question);
+  renderStudents(quiz.students||[]);
+}
+
+function updateLiveControls(idx,total){
+  const inLobby=idx===-1;
+  document.getElementById('lobbyNote').style.display=inLobby?'block':'none';
+  document.getElementById('qCounter').style.display=inLobby?'none':'block';
+  document.getElementById('progressWrap').style.display=inLobby?'none':'block';
+  document.getElementById('prevBtn').style.display=inLobby?'none':'inline-flex';
+  document.getElementById('nextBtn').textContent=inLobby?'▶ Start Quiz':'Next →';
+
+  if(!inLobby){
+    document.getElementById('qCounter').textContent=`Question ${idx+1} of ${total}`;
+    const pct=total>1?(idx/(total-1))*100:100;
+    document.getElementById('progressBar').style.width=pct+'%';
+    document.getElementById('prevBtn').disabled=idx===0;
+    document.getElementById('nextBtn').disabled=idx===total-1;
+    document.getElementById('nextBtn').textContent=idx===total-1?'Last Question':'Next →';
+  }
+}
+
+function renderStudents(students){
+  const el=document.getElementById('studentsRow');
+  if(!students.length){el.innerHTML='<span style="color:var(--muted);font-size:.8rem">Waiting for students…</span>';return}
+  el.innerHTML=students.map(s=>`<div class="student-chip">👤 ${esc(s.name)} <span class="s-score">${s.score}pts</span></div>`).join('');
+}
+
+async function nextQuestion(){
+  const res=await fetch(API+`/api/session/next/${currentQuizId}`,{method:'POST',credentials:'include'});
+  const data=await res.json();
+  currentQIdx=data.current_question;currentQuiz.current_question=currentQIdx;
+  updateLiveControls(currentQIdx,currentQuiz.questions.length);
+  renderQuestions(currentQuiz.questions,currentQIdx);
+}
+
+async function prevQuestion(){
+  const res=await fetch(API+`/api/session/prev/${currentQuizId}`,{method:'POST',credentials:'include'});
+  const data=await res.json();
+  currentQIdx=data.current_question;currentQuiz.current_question=currentQIdx;
+  updateLiveControls(currentQIdx,currentQuiz.questions.length);
+  renderQuestions(currentQuiz.questions,currentQIdx);
+}
+
+async function endSession(){
+  const res=await fetch(API+`/api/session/stop/${currentQuizId}`,{method:'POST',credentials:'include'});
+  const data=await res.json();
+  isLive=false;
+  document.getElementById('livePanel').style.display='none';
+  document.getElementById('launchBtn').style.display='inline-flex';
+  currentQuiz.is_live=false;
+  renderQuestions(currentQuiz.questions,-1);
+  await loadQuizzes();
+  showToast('Session ended.');
+}
+
+async function deleteQuiz(){
+  if(!confirm('Delete this quiz?'))return;
+  await fetch(API+`/api/quiz/${currentQuizId}`,{method:'DELETE',credentials:'include'});
+  currentQuizId=null;currentQuiz=null;showDetail(null);await loadQuizzes();
+  showToast('Quiz deleted.');
+}
+
+/* ── SOCKET ── */
+function initSocket(){
+  if(socket)socket.disconnect();
+  socket=io();
+  if(currentQuiz&&currentQuiz.join_code){socket.emit('join_room',{code:currentQuiz.join_code})}
+  socket.on('student_joined',data=>{
+    showToast(`👤 ${data.name} joined!`);
+    if(currentQuiz){
+      if(!currentQuiz.students)currentQuiz.students=[];
+      currentQuiz.students.push({name:data.name,score:0,id:data.student_id});
+      renderStudents(currentQuiz.students);
+    }
+  });
+}
+
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+checkAuth();
+</script>
+</body>
+</html>

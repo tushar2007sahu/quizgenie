@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Join Quiz — QuizGenie</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0a0f;--surface:#12121a;--card:#1a1a26;--border:#2a2a3d;
+  --accent:#7c5cfc;--accent2:#fc5c7d;--gold:#f5c842;
+  --green:#4ade80;--red:#f87171;--text:#e8e8f0;--muted:#7a7a9a;
+}
+body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center}
+.orb{position:fixed;border-radius:50%;filter:blur(80px);opacity:.12;pointer-events:none;z-index:0}
+.orb1{width:500px;height:500px;background:var(--accent);top:-150px;right:-100px}
+.orb2{width:350px;height:350px;background:var(--accent2);bottom:50px;left:-80px}
+nav{width:100%;position:relative;z-index:10;display:flex;align-items:center;justify-content:space-between;padding:1rem 2rem;border-bottom:1px solid var(--border);background:rgba(10,10,15,.8);backdrop-filter:blur(20px)}
+.logo{font-family:'Syne',sans-serif;font-weight:800;font-size:1.2rem;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;text-decoration:none}
+.logo span{color:var(--gold);-webkit-text-fill-color:var(--gold)}
+.screen{position:relative;z-index:1;width:100%;max-width:520px;padding:2rem 1.5rem;display:flex;flex-direction:column;align-items:center;min-height:calc(100vh - 60px);justify-content:center}
+
+/* JOIN */
+.join-card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:2.5rem;width:100%;text-align:center}
+.join-icon{font-size:3.5rem;margin-bottom:1rem}
+.join-title{font-family:'Syne',sans-serif;font-size:1.8rem;font-weight:800;margin-bottom:.5rem}
+.join-sub{color:var(--muted);margin-bottom:2rem;font-size:.95rem}
+.code-input{background:var(--surface);border:2px solid var(--border);border-radius:12px;padding:1rem;color:var(--text);font-family:'Syne',sans-serif;font-size:2rem;font-weight:700;text-align:center;letter-spacing:.2em;text-transform:uppercase;width:100%;margin-bottom:.75rem;transition:border-color .2s}
+.code-input:focus{outline:none;border-color:var(--accent)}
+.code-input::placeholder{color:var(--border);letter-spacing:.1em}
+.name-input{background:var(--surface);border:2px solid var(--border);border-radius:12px;padding:.8rem 1rem;color:var(--text);font-family:'DM Sans',sans-serif;font-size:1rem;width:100%;margin-bottom:1.25rem;transition:border-color .2s}
+.name-input:focus{outline:none;border-color:var(--accent)}
+.name-input::placeholder{color:var(--muted)}
+.name-required{font-size:.75rem;color:var(--accent2);margin-top:-.5rem;margin-bottom:.75rem;text-align:left}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;padding:.8rem 1.8rem;border-radius:10px;cursor:pointer;border:none;font-family:'DM Sans',sans-serif;font-weight:500;font-size:1rem;transition:all .2s;width:100%}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn-primary{background:linear-gradient(135deg,var(--accent),#9b79ff);color:#fff;box-shadow:0 4px 16px rgba(124,92,252,.3)}
+.btn-primary:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 8px 24px rgba(124,92,252,.45)}
+.btn-ghost{background:var(--surface);border:1px solid var(--border);color:var(--text)}
+.btn-ghost:hover{border-color:var(--accent);color:var(--accent)}
+.error-msg{background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.3);color:var(--red);border-radius:8px;padding:.6rem 1rem;font-size:.85rem;margin-bottom:1rem;display:none;text-align:left;width:100%}
+
+/* WAITING */
+.waiting-card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:2.5rem;width:100%;text-align:center}
+.pulse-ring{width:80px;height:80px;border-radius:50%;background:rgba(124,92,252,.15);border:2px solid rgba(124,92,252,.4);display:flex;align-items:center;justify-content:center;font-size:2rem;margin:0 auto 1.5rem;animation:ringPulse 2s ease-in-out infinite}
+@keyframes ringPulse{0%,100%{box-shadow:0 0 0 0 rgba(124,92,252,.4)}50%{box-shadow:0 0 0 20px rgba(124,92,252,0)}}
+.waiting-title{font-family:'Syne',sans-serif;font-size:1.4rem;font-weight:800;margin-bottom:.5rem}
+.waiting-sub{color:var(--muted);font-size:.9rem}
+.waiting-code{display:inline-block;margin-top:1.5rem;font-family:'Syne',sans-serif;font-size:1.8rem;font-weight:800;letter-spacing:.2em;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.spinner{width:20px;height:20px;border:2px solid rgba(255,255,255,.2);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* QUIZ */
+#quizScreen{width:100%;max-width:680px;padding:2rem 1.5rem;position:relative;z-index:1}
+.quiz-header{margin-bottom:1.5rem}
+.quiz-top-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:.75rem;gap:1rem;flex-wrap:wrap}
+.quiz-title{font-family:'Syne',sans-serif;font-size:1.1rem;font-weight:700}
+
+/* TIMER */
+.timer-ring-wrap{position:relative;width:60px;height:60px;flex-shrink:0}
+.timer-ring-wrap svg{transform:rotate(-90deg)}
+.timer-circle-bg{fill:none;stroke:var(--border);stroke-width:5}
+.timer-circle{fill:none;stroke:var(--accent);stroke-width:5;stroke-linecap:round;transition:stroke-dashoffset .95s linear,stroke .4s}
+.timer-num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-weight:800;font-size:1rem;color:var(--text)}
+.timer-danger .timer-circle{stroke:var(--red)}
+.timer-danger .timer-num{color:var(--red)}
+.timer-expired .timer-circle{stroke:var(--border)}
+.timer-expired .timer-num{color:var(--muted)}
+
+/* SCORE BAR */
+.score-bar{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.65rem 1rem;background:var(--surface);border:1px solid var(--border);border-radius:10px;margin-bottom:1rem;font-size:.85rem}
+.score-label{color:var(--muted)}
+.score-val{font-family:'Syne',sans-serif;font-weight:800;color:var(--gold);font-size:1rem}
+.progress-bar-wrap{height:4px;background:var(--border);border-radius:100px;overflow:hidden}
+.progress-bar{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:100px;transition:width .4s ease}
+
+/* QUESTION CARD */
+.question-card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:2rem;margin:1rem 0;animation:slideIn .35s ease both}
+@keyframes slideIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+.q-number{font-size:.72rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin-bottom:.75rem}
+.q-text{font-family:'Syne',sans-serif;font-size:1.15rem;font-weight:700;line-height:1.45;margin-bottom:1.5rem}
+.options{display:flex;flex-direction:column;gap:.75rem}
+
+/* OPTION — pointer-events controlled by JS, not CSS class */
+.option{
+  display:flex;align-items:center;gap:1rem;
+  padding:.9rem 1.25rem;border-radius:12px;
+  border:2px solid var(--border);background:var(--surface);
+  cursor:pointer;transition:border-color .2s,background .2s,transform .15s;
+  font-size:.95rem;user-select:none;
+}
+.option:hover{border-color:var(--accent);background:rgba(124,92,252,.08);transform:translateX(3px)}
+/* states set by JS */
+.option.state-selected{border-color:var(--accent);background:rgba(124,92,252,.15)}
+.option.state-correct{border-color:var(--green)!important;background:rgba(74,222,128,.1)!important;cursor:default}
+.option.state-wrong{border-color:var(--red)!important;background:rgba(248,113,113,.08)!important;cursor:default}
+.option.state-locked{cursor:default;pointer-events:none}/* <-- blocks all clicks */
+.option.state-locked:hover{border-color:var(--border);background:var(--surface);transform:none}
+.option.state-correct:hover{border-color:var(--green)!important;background:rgba(74,222,128,.1)!important;transform:none}
+.option.state-wrong:hover{border-color:var(--red)!important;transform:none}
+
+.opt-key{width:32px;height:32px;border-radius:8px;background:var(--border);display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-weight:800;font-size:.85rem;flex-shrink:0;transition:background .2s,color .2s}
+.state-selected .opt-key{background:var(--accent);color:#fff}
+.state-correct .opt-key{background:var(--green);color:#000}
+.state-wrong   .opt-key{background:var(--red);color:#fff}
+
+.answer-feedback{margin-top:1rem;padding:.8rem 1rem;border-radius:10px;font-weight:500;font-size:.9rem;text-align:center;display:none}
+.answer-feedback.fb-correct{background:rgba(74,222,128,.12);border:1px solid rgba(74,222,128,.3);color:var(--green)}
+.answer-feedback.fb-wrong  {background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.3);color:var(--red)}
+.answer-feedback.fb-timeout{background:rgba(245,200,66,.08);border:1px solid rgba(245,200,66,.25);color:var(--gold)}
+
+/* RESULTS */
+.results-card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:2.5rem;width:100%;text-align:center}
+.results-icon{font-size:4rem;margin-bottom:1rem}
+.results-title{font-family:'Syne',sans-serif;font-size:1.6rem;font-weight:800;margin-bottom:.5rem}
+.big-score{font-family:'Syne',sans-serif;font-size:4rem;font-weight:800;background:linear-gradient(135deg,var(--gold),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin:.5rem 0}
+.stats-row{display:flex;gap:1rem;justify-content:center;flex-wrap:wrap;margin:1.5rem 0}
+.stat-box{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:.9rem 1.5rem;text-align:center;min-width:110px}
+.stat-box .sv{font-family:'Syne',sans-serif;font-size:1.6rem;font-weight:800;color:var(--accent)}
+.stat-box .sl{font-size:.75rem;color:var(--muted);margin-top:.2rem}
+.answers-breakdown{margin-top:1.5rem;text-align:left}
+.breakdown-title{font-family:'Syne',sans-serif;font-weight:700;margin-bottom:.75rem}
+.breakdown-item{display:flex;align-items:flex-start;gap:.75rem;padding:.65rem .75rem;border-radius:8px;margin-bottom:.4rem;font-size:.85rem;line-height:1.4}
+.breakdown-item.ok {background:rgba(74,222,128,.07)}
+.breakdown-item.bad{background:rgba(248,113,113,.06)}
+.breakdown-item.skip{background:rgba(255,255,255,.03);opacity:.6}
+.bi-icon{font-size:.95rem;flex-shrink:0;margin-top:.05rem}
+</style>
+</head>
+<body>
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+
+<nav>
+  <a href="/" class="logo">Quiz<span>Genie</span> ✦</a>
+  <span id="navStatus" style="font-size:.8rem;color:var(--muted)">Student Mode</span>
+</nav>
+
+<!-- JOIN SCREEN -->
+<div class="screen" id="joinScreen">
+  <div class="join-card">
+    <div class="join-icon">🎓</div>
+    <div class="join-title">Join a Quiz</div>
+    <div class="join-sub">Enter the code and your name to join</div>
+    <div class="error-msg" id="joinError"></div>
+    <input class="code-input" type="text" id="codeInput" maxlength="6" placeholder="ABC123" autofocus/>
+    <input class="name-input" type="text" id="nameInput" maxlength="30" placeholder="Your full name *"/>
+    <div class="name-required">* Name is required</div>
+    <button class="btn btn-primary" id="joinBtn" onclick="joinQuiz()">🚀 &nbsp;Join Now</button>
+  </div>
+</div>
+
+<!-- WAITING SCREEN -->
+<div class="screen" id="waitingScreen" style="display:none">
+  <div class="waiting-card">
+    <div class="pulse-ring">⏳</div>
+    <div class="waiting-title">You're in! Waiting for teacher…</div>
+    <div class="waiting-sub">The quiz will begin when your teacher starts the first question.</div>
+    <div class="waiting-code" id="waitingCodeDisplay"></div>
+    <div style="margin-top:1rem;color:var(--muted);font-size:.85rem">Joined as <strong id="waitingName"></strong></div>
+  </div>
+</div>
+
+<!-- QUIZ SCREEN -->
+<div id="quizScreen" style="display:none">
+  <div class="quiz-header">
+    <div class="quiz-top-row">
+      <div class="quiz-title" id="quizTitle"></div>
+      <!-- circular timer -->
+      <div class="timer-ring-wrap" id="timerWrap">
+        <svg width="60" height="60" viewBox="0 0 60 60">
+          <circle class="timer-circle-bg" cx="30" cy="30" r="25"/>
+          <circle class="timer-circle" id="timerCircle" cx="30" cy="30" r="25"
+            stroke-dasharray="157.08" stroke-dashoffset="0"/>
+        </svg>
+        <div class="timer-num" id="timerNum">30</div>
+      </div>
+    </div>
+    <div class="score-bar">
+      <span class="score-label">
+        Q<span id="qNumSmall">1</span>/<span id="qTotalSmall">?</span>
+        &nbsp;·&nbsp; Attempted: <span id="attemptedCount">0</span>
+        &nbsp;·&nbsp; ✅ <span id="correctCount">0</span>
+        &nbsp; ❌ <span id="wrongCount">0</span>
+      </span>
+      <span class="score-val">⭐ <span id="liveScore">0</span> pts</span>
+    </div>
+    <div class="progress-bar-wrap"><div class="progress-bar" id="progressBar"></div></div>
+  </div>
+
+  <div class="question-card" id="questionCard">
+    <div class="q-number" id="qNumber"></div>
+    <div class="q-text"   id="qText"></div>
+    <div class="options"  id="optionsList"></div>
+    <div class="answer-feedback" id="answerFeedback"></div>
+  </div>
+</div>
+
+<!-- RESULTS SCREEN -->
+<div class="screen" id="resultsScreen" style="display:none">
+  <div class="results-card">
+    <div class="results-icon" id="resultsIcon">🎉</div>
+    <div class="results-title">Quiz Complete!</div>
+    <div class="big-score" id="finalScore">0 pts</div>
+    <div class="stats-row">
+      <div class="stat-box"><div class="sv" id="resAttempted">0</div><div class="sl">Attempted</div></div>
+      <div class="stat-box"><div class="sv" id="resCorrect">0</div><div class="sl">Correct ✅</div></div>
+      <div class="stat-box"><div class="sv" id="resWrong">0</div><div class="sl">Wrong ❌</div></div>
+      <div class="stat-box"><div class="sv" id="resAccuracy">0%</div><div class="sl">Accuracy</div></div>
+    </div>
+    <div class="answers-breakdown" id="answersBreakdown"></div>
+    <button class="btn btn-ghost" style="margin-top:1.5rem" onclick="resetToJoin()">← Join Another Quiz</button>
+  </div>
+</div>
+
+<script>
+// ─── Constants ───────────────────────────────
+const API = '';
+const TIMER_SECONDS = 30;
+const CIRCUMFERENCE = 157.08; // 2 * pi * 25
+
+// ─── State ───────────────────────────────────
+let socket = null;
+let quizData = null;
+let currentIdx = 0;
+let totalQs = 0;
+let joinCode = '';
+let studentName = '';
+let studentId = null;
+
+// Score tracking (local, kept in sync with server)
+let score = 0;
+let correctCount = 0;
+let wrongCount = 0;
+
+// FIX: Single source of truth for answered questions.
+// Key = question index (number), value = {chosen, correct, is_correct}
+let answered = {};
+
+// FIX: Synchronous guard — set to true the INSTANT user clicks,
+// before any async work, so rapid double-clicks are impossible.
+let questionLocked = false;
+
+// Timer
+let timerInterval = null;
+let timeLeft = TIMER_SECONDS;
+
+// ─── JOIN ─────────────────────────────────────
+async function joinQuiz() {
+  const code = document.getElementById('codeInput').value.trim().toUpperCase();
+  const name = document.getElementById('nameInput').value.trim();
+  const errEl = document.getElementById('joinError');
+  errEl.style.display = 'none';
+
+  if (code.length < 4) {
+    errEl.textContent = 'Please enter a valid join code';
+    errEl.style.display = 'block'; return;
+  }
+  if (!name) {
+    errEl.textContent = 'Your name is required';
+    errEl.style.display = 'block';
+    document.getElementById('nameInput').focus(); return;
+  }
+
+  const btn = document.getElementById('joinBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<div class="spinner"></div> Joining…';
+
+  try {
+    const res = await fetch(API + `/api/join/${code}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name })
+    });
+    const data = await res.json();
+    if (!res.ok) { errEl.textContent = data.error; errEl.style.display = 'block'; return; }
+
+    quizData     = data;
+    joinCode     = data.join_code;
+    studentName  = name;
+    studentId    = data.student_id;
+    totalQs      = data.total_questions;
+    document.getElementById('qTotalSmall').textContent = totalQs;
+
+    connectSocket();
+
+    if (data.current_question === -1) {
+      showWaiting();
+    } else {
+      showQuiz(data.current_question);
+    }
+  } catch (e) {
+    errEl.textContent = 'Connection error. Is the server running?';
+    errEl.style.display = 'block';
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '🚀 &nbsp;Join Now';
+  }
+}
+
+document.getElementById('codeInput').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('nameInput').focus(); });
+document.getElementById('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') joinQuiz(); });
+document.getElementById('codeInput').addEventListener('input',   e => { e.target.value = e.target.value.toUpperCase(); });
+
+// ─── SOCKET ──────────────────────────────────
+function connectSocket() {
+  socket = io();
+  socket.emit('join_room', { code: joinCode });
+  socket.on('question_changed', data => { showQuiz(data.index); });
+  socket.on('session_ended',    ()   => { showResults(); });
+}
+
+// ─── SCREEN HELPERS ───────────────────────────
+function hideAll() {
+  ['joinScreen', 'waitingScreen', 'quizScreen', 'resultsScreen']
+    .forEach(id => document.getElementById(id).style.display = 'none');
+}
+
+function showWaiting() {
+  hideAll();
+  document.getElementById('waitingScreen').style.display = 'flex';
+  document.getElementById('waitingCodeDisplay').textContent = joinCode;
+  document.getElementById('waitingName').textContent = studentName;
+  document.getElementById('navStatus').textContent = `Waiting · ${joinCode}`;
+}
+
+// ─── QUIZ SCREEN ─────────────────────────────
+function showQuiz(idx) {
+  hideAll();
+  document.getElementById('quizScreen').style.display = 'block';
+  document.getElementById('navStatus').textContent = `Live · ${joinCode}`;
+
+  currentIdx = idx;
+
+  // Stop any running timer first
+  clearTimer();
+
+  const q          = quizData.questions[idx];
+  const L          = ['A','B','C','D'];
+  const prevAnswer = answered[idx];     // undefined if not yet answered
+  const isAnswered = prevAnswer !== undefined;
+
+  // Header stats
+  document.getElementById('quizTitle').textContent    = quizData.title;
+  document.getElementById('qNumSmall').textContent    = idx + 1;
+  document.getElementById('qTotalSmall').textContent  = totalQs;
+  document.getElementById('attemptedCount').textContent = Object.keys(answered).length;
+  document.getElementById('correctCount').textContent = correctCount;
+  document.getElementById('wrongCount').textContent   = wrongCount;
+  document.getElementById('liveScore').textContent    = score;
+
+  const pct = totalQs > 1 ? (idx / (totalQs - 1)) * 100 : 100;
+  document.getElementById('progressBar').style.width = pct + '%';
+
+  // Animate card
+  const card = document.getElementById('questionCard');
+  card.style.animation = 'none';
+  card.offsetHeight; // reflow
+  card.style.animation = 'slideIn .35s ease both';
+
+  document.getElementById('qNumber').textContent = `Question ${idx + 1} of ${totalQs}`;
+  document.getElementById('qText').textContent   = q.question;
+
+  // Build options — NO inline onclick, click handled by event delegation
+  document.getElementById('optionsList').innerHTML = q.options.map((opt, i) => `
+    <div class="option" data-idx="${i}" id="opt${i}">
+      <div class="opt-key">${L[i]}</div>
+      <span>${esc(opt)}</span>
+    </div>`).join('');
+
+  // If already answered, restore visual state immediately (locked)
+  if (isAnswered) {
+    questionLocked = true;
+    applyAnswerVisuals(prevAnswer.chosen, prevAnswer.correct);
+    showFeedback(prevAnswer.chosen, prevAnswer.correct);
+    // Show timer as expired
+    updateTimerUI(0);
+    document.getElementById('timerWrap').className = 'timer-ring-wrap timer-expired';
+  } else {
+    // Fresh question — reset lock and start timer
+    questionLocked = false;
+    hideFeedback();
+    startTimer(idx);
+  }
+
+  // Event delegation on options list — ONE listener, replaced each question
+  const list = document.getElementById('optionsList');
+  list.onclick = (e) => {
+    const optEl = e.target.closest('.option');
+    if (!optEl) return;
+    // FIX: Check the synchronous flag — rejects clicks even before answered{} is set
+    if (questionLocked) return;
+    const optIdx = parseInt(optEl.dataset.idx, 10);
+    handleAnswer(optIdx);
+  };
+}
+
+// ─── ANSWER HANDLING ─────────────────────────
+function handleAnswer(optIdx) {
+  // FIX: Set lock SYNCHRONOUSLY before any await — prevents double-click race condition
+  questionLocked = true;
+  clearTimer();
+
+  const correct = quizData.questions[currentIdx].correct;
+  lockQuestion(currentIdx, optIdx, correct);
+}
+
+async function lockQuestion(idx, chosen, correct) {
+  // Update visuals immediately
+  applyAnswerVisuals(chosen, correct);
+  showFeedback(chosen, correct);
+
+  // Update local score counters
+  const isCorrect = (chosen >= 0) && (chosen === correct);
+  if (isCorrect) {
+    score += 10;
+    correctCount++;
+  } else if (chosen >= 0) {
+    wrongCount++;
+  }
+
+  // Store in local answered map (integer key)
+  answered[idx] = { chosen, correct, is_correct: isCorrect };
+
+  // Update header immediately — don't wait for server
+  document.getElementById('liveScore').textContent      = score;
+  document.getElementById('correctCount').textContent   = correctCount;
+  document.getElementById('wrongCount').textContent     = wrongCount;
+  document.getElementById('attemptedCount').textContent = Object.keys(answered).length;
+
+  // Send to server (only if an option was actually chosen, not timeout)
+  if (chosen >= 0) {
+    try {
+      const res = await fetch(API + '/api/answer', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ student_id: studentId, question_index: idx, chosen_option: chosen })
+      });
+      // Server is authoritative for score — sync if different
+      const data = await res.json();
+      if (!data.already_answered && data.score !== undefined) {
+        score = data.score;
+        document.getElementById('liveScore').textContent = score;
+      }
+    } catch (e) { /* offline fallback — local score already shown */ }
+  }
+}
+
+// Apply CSS states to option elements
+function applyAnswerVisuals(chosen, correct) {
+  const L = ['A','B','C','D'];
+  document.querySelectorAll('.option').forEach(el => {
+    const i = parseInt(el.dataset.idx, 10);
+    el.classList.remove('state-selected', 'state-correct', 'state-wrong');
+    el.classList.add('state-locked'); // blocks pointer-events
+    if (i === correct) {
+      el.classList.add('state-correct');
+    } else if (i === chosen && chosen !== correct) {
+      el.classList.add('state-wrong');
+    }
+  });
+}
+
+function showFeedback(chosen, correct) {
+  const L  = ['A','B','C','D'];
+  const fb = document.getElementById('answerFeedback');
+  fb.style.display = 'block';
+  if (chosen < 0) {
+    fb.className = 'answer-feedback fb-timeout';
+    fb.textContent = `⏰ Time's up! Correct answer: ${L[correct]}`;
+  } else if (chosen === correct) {
+    fb.className = 'answer-feedback fb-correct';
+    fb.textContent = '✅ Correct! +10 points';
+  } else {
+    fb.className = 'answer-feedback fb-wrong';
+    fb.textContent = `❌ Wrong. Correct answer: ${L[correct]}`;
+  }
+}
+
+function hideFeedback() {
+  const fb = document.getElementById('answerFeedback');
+  fb.style.display = 'none';
+  fb.className = 'answer-feedback';
+}
+
+// ─── TIMER ───────────────────────────────────
+function startTimer(idx) {
+  timeLeft = TIMER_SECONDS;
+  updateTimerUI(timeLeft);
+  document.getElementById('timerWrap').className = 'timer-ring-wrap';
+
+  timerInterval = setInterval(() => {
+    timeLeft--;
+    updateTimerUI(timeLeft);
+    if (timeLeft <= 0) {
+      clearTimer();
+      // Only auto-expire if not already answered (guard against race)
+      if (!questionLocked) {
+        questionLocked = true; // lock before async lockQuestion
+        const correct = quizData.questions[idx].correct;
+        lockQuestion(idx, -1, correct); // -1 = timeout, no choice
+      }
+    }
+  }, 1000);
+}
+
+function clearTimer() {
+  if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+}
+
+function updateTimerUI(t) {
+  document.getElementById('timerNum').textContent = t;
+  const offset = CIRCUMFERENCE - (t / TIMER_SECONDS) * CIRCUMFERENCE;
+  document.getElementById('timerCircle').style.strokeDashoffset = offset;
+  const wrap = document.getElementById('timerWrap');
+  if (t > 10) {
+    wrap.className = 'timer-ring-wrap';
+  } else if (t > 0) {
+    wrap.className = 'timer-ring-wrap timer-danger';
+  } else {
+    wrap.className = 'timer-ring-wrap timer-expired';
+  }
+}
+
+// ─── RESULTS ─────────────────────────────────
+async function showResults() {
+  clearTimer();
+  hideAll();
+  document.getElementById('navStatus').textContent = 'Finished';
+
+  // Use local answered{} as primary source — it's always up to date.
+  // Also fetch server results for final authoritative score.
+  let serverScore = score;
+  let serverAnswers = answered;
+
+  try {
+    const res = await fetch(API + `/api/student/${studentId}/results`);
+    if (res.ok) {
+      const data = await res.json();
+      serverScore = data.score;
+      // Server returns answers with string keys — normalize to int keys
+      const normalized = {};
+      Object.entries(data.answers).forEach(([k, v]) => { normalized[parseInt(k, 10)] = v; });
+      serverAnswers = normalized;
+    }
+  } catch (e) { /* use local fallback */ }
+
+  // Count correct/wrong from the answers we actually have
+  const attemptedList = Object.values(serverAnswers);
+  const numCorrect  = attemptedList.filter(a => a.is_correct).length;
+  const numWrong    = attemptedList.filter(a => !a.is_correct && a.chosen >= 0).length;
+  const numAttempted = attemptedList.filter(a => a.chosen >= 0).length;
+  const accuracy    = numAttempted > 0 ? Math.round((numCorrect / numAttempted) * 100) : 0;
+
+  document.getElementById('finalScore').textContent    = `${serverScore} pts`;
+  document.getElementById('resAttempted').textContent  = numAttempted;
+  document.getElementById('resCorrect').textContent    = numCorrect;
+  document.getElementById('resWrong').textContent      = numWrong;
+  document.getElementById('resAccuracy').textContent   = accuracy + '%';
+  document.getElementById('resultsIcon').textContent   = accuracy >= 80 ? '🏆' : accuracy >= 50 ? '🎯' : '📚';
+
+  // Answer breakdown — iterate over all questions in order
+  const L  = ['A','B','C','D'];
+  const bd = document.getElementById('answersBreakdown');
+  if (quizData && quizData.questions) {
+    bd.innerHTML = '<div class="breakdown-title">Answer Breakdown</div>' +
+      quizData.questions.map((q, i) => {
+        const a = serverAnswers[i];
+        if (!a || a.chosen < 0) {
+          return `<div class="breakdown-item skip">
+            <span class="bi-icon">⬜</span>
+            <span><strong>Q${i+1}:</strong> Not answered &nbsp;· Correct: ${L[a ? a.correct : 0]}</span>
+          </div>`;
+        }
+        return `<div class="breakdown-item ${a.is_correct ? 'ok' : 'bad'}">
+          <span class="bi-icon">${a.is_correct ? '✅' : '❌'}</span>
+          <span><strong>Q${i+1}:</strong> You chose ${L[a.chosen]} &nbsp;·&nbsp; Correct: ${L[a.correct]}</span>
+        </div>`;
+      }).join('');
+  }
+
+  document.getElementById('resultsScreen').style.display = 'flex';
+}
+
+// ─── RESET ───────────────────────────────────
+function resetToJoin() {
+  clearTimer();
+  if (socket) socket.disconnect();
+  quizData = null; answered = {}; score = 0;
+  correctCount = 0; wrongCount = 0; studentId = null;
+  questionLocked = false;
+  document.getElementById('codeInput').value = '';
+  document.getElementById('nameInput').value = '';
+  document.getElementById('joinError').style.display = 'none';
+  hideAll();
+  document.getElementById('joinScreen').style.display = 'flex';
+  document.getElementById('navStatus').textContent = 'Student Mode';
+}
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// Pre-fill code from URL ?code=XXX
+const urlCode = new URLSearchParams(window.location.search).get('code');
+if (urlCode) { document.getElementById('codeInput').value = urlCode.toUpperCase(); }
+</script>
+</body>
+</html>
